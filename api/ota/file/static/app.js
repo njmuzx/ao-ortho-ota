@@ -4937,10 +4937,57 @@
     return String(lbl || "").replace(/\s+/g, "").replace(/[－—–]/g, "-").replace(/（续）|\(续\)/g, "").toUpperCase();
   }
 
+  const NOISE_META_SECTIONS_JS = new Set(["版权", "前言", "目录", "Contents", "序", "序言", "译者序", "出版说明"]);
+  const COMMON_CLINICAL_STOP_BIGRAMS_JS = new Set([
+    "骨折", "治疗", "患者", "手术", "临床", "方法", "一般", "需要", "可以", "以及", "进行", "如果", "出现",
+    "通常", "应该", "可能", "包括", "采用", "主要", "明显", "建议", "考虑", "注意", "检查", "复位", "固定",
+    "损伤", "关节", "严重", "部分", "或者", "因为", "因此", "对于", "选择", "应用", "使用", "评估", "处理",
+  ]);
+
+  function compareSemverStr(a, b) {
+    const pa = String(a || "0.0.0").split(".").map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || "0.0.0").split(".").map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0) ? -1 : 1;
+    }
+    return 0;
+  }
+
+  function isLegacyNativeIpadBackend() {
+    const nat = window.__AO_NATIVE_IPAD__;
+    if (!nat || !nat.standalone) return false;
+    return compareSemverStr(nat.version || "0.0.0", "7.3.3") < 0;
+  }
+
+  function isNoiseTocOrMetaChunk(it) {
+    if (!it) return true;
+    const ctype = String(it.chunk_type || "body");
+    if (ctype === "front_meta" || ctype === "reference" || ctype === "toc") return true;
+    const sec = String(it.section_title || "").trim();
+    if (NOISE_META_SECTIONS_JS.has(sec)) return true;
+    const ch = String(it.chapter_title || "").trim();
+    if (NOISE_META_SECTIONS_JS.has(ch)) return true;
+    const pp = parseInt(it.pdf_page, 10) || 0;
+    const txt = String(it.clean_full_text || it.clean_summary_text || it.text || "").trim();
+    if (pp > 0 && pp <= 29 && /^第\s*\d+\s*卷.*目录/.test(txt)) return true;
+    return false;
+  }
+
   function extractCjkBigrams(str) {
     const s = String(str || "").replace(/[^\u4e00-\u9fff]/g, "");
     const out = new Set();
     for (let i = 0; i + 1 < s.length; i++) out.add(s.slice(i, i + 2));
+    return out;
+  }
+
+  function extractDistinctBigrams(str, excludeSet = null) {
+    const raw = extractCjkBigrams(str);
+    const out = new Set();
+    for (const bg of raw) {
+      if (COMMON_CLINICAL_STOP_BIGRAMS_JS.has(bg)) continue;
+      if (excludeSet && excludeSet.has(bg)) continue;
+      out.add(bg);
+    }
     return out;
   }
 
@@ -4970,14 +5017,15 @@
     return null;
   }
 
-  function resolveCitationToPdfPage(bookId, num, citeKind, citedPages = [], pageBboxes = {}) {
+  function resolveCitationToPdfPage(bookId, num, citeKind, citedPages = [], pageBboxes = {}, legacyNativePdfMode = false) {
     const b = getBookInfoById(bookId);
     const off = getBookOffsetById(bookId);
     const tot = (b && b.total_pages) || state.totalPages || 750;
     const clamp = (p) => Math.max(1, Math.min(tot, p));
     if (citeKind === "pdf") return clamp(num);
+    // 旧版 v7.3.2 原生 iPad Swift 会把 pdf_page 直接拼成「第 N 页」，严禁再加 page_offset！
+    if (legacyNativePdfMode && citeKind === "page_zh") return clamp(num);
     if (off > 0) {
-      // 兼容 iPad 旧版或第三方模型直接输出 PDF 页码如 [第 639 页]（当 citedPages 或 pageBboxes 精确包含 639 时绝不二次加 offset）
       if (citeKind === "page_zh") {
         const citedSet = new Set((citedPages || []).map((x) => parseInt(x, 10)).filter((x) => !isNaN(x)));
         if (citedSet.has(num) || (pageBboxes && Array.isArray(pageBboxes[String(num)]) && pageBboxes[String(num)].length > 0)) {
@@ -5015,6 +5063,8 @@
     const actionName = opts.actionName || "ai-jump-page";
     const citedPages = Array.isArray(opts.citedPages) ? opts.citedPages : [];
     const pageBboxes = opts.pageBboxes || {};
+    const legacyNativePdfMode = Boolean(opts.legacyNativePdfMode);
+    const queryBigrams = opts.query ? extractCjkBigrams(opts.query) : null;
     const uniqEvBooks = new Set(evidences.map((e) => e && e.book_id).filter(Boolean));
     const multiBook = Boolean(opts.multiBook) || uniqEvBooks.size > 1;
     const evMap = new Map();
@@ -5025,6 +5075,17 @@
 
     const plainLine = String(safeHtml || "").replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, "");
     const lineBigrams = extractCjkBigrams(plainLine);
+    const lineDistinctBigrams = extractDistinctBigrams(plainLine, queryBigrams);
+
+    const findBestDistinctEvidence = (excludeEv = null) => {
+      let bestAlt = null, bestOv = 0;
+      for (const alt of evidences) {
+        if (!alt || alt === excludeEv) continue;
+        const ov = bigramOverlapScore(lineDistinctBigrams, `${alt.section_title || ""} ${alt.subheading || ""} ${alt.snippet || alt.text || ""}`);
+        if (ov > bestOv) { bestOv = ov; bestAlt = alt; }
+      }
+      return { bestAlt, bestOv };
+    };
 
     // 单遍占位符隔离，彻底杜绝多轮正则导致的 <button> 嵌套 <button>
     const stash = [];
@@ -5035,26 +5096,23 @@
     };
 
     const mkEvPill = (ev, overrideText = null) => {
-      // 语句一致性交叉校验：防大模型偶发张冠李戴把某句标错到无关证据编号
+      // 高区分度特征实词交叉校验（剔除查询词本身与常见泛词）：彻底防止大模型偶发张冠李戴
       let chosen = ev;
-      if (evidences.length >= 2 && lineBigrams.size >= 5) {
-        const curOv = bigramOverlapScore(lineBigrams, `${ev.section_title || ""} ${ev.subheading || ""} ${ev.snippet || ev.text || ""}`);
-        if (curOv === 0) {
-          let bestAlt = null, bestOv = 0;
-          for (const alt of evidences) {
-            if (!alt || alt === ev) continue;
-            const ov = bigramOverlapScore(lineBigrams, `${alt.section_title || ""} ${alt.subheading || ""} ${alt.snippet || alt.text || ""}`);
-            if (ov > bestOv) { bestOv = ov; bestAlt = alt; }
-          }
-          if (bestAlt && bestOv >= 5) chosen = bestAlt;
-        }
+      if (evidences.length >= 2 && lineDistinctBigrams.size >= 4) {
+        const curDistOv = bigramOverlapScore(lineDistinctBigrams, `${ev.section_title || ""} ${ev.subheading || ""} ${ev.snippet || ev.text || ""}`);
+        const { bestAlt, bestOv } = findBestDistinctEvidence(ev);
+        const stronglyBetter = bestAlt && (
+          (curDistOv <= 1 && bestOv >= 5) ||
+          (curDistOv >= 2 && bestOv >= Math.max(6, curDistOv * 3))
+        );
+        if (stronglyBetter) chosen = bestAlt;
       }
       const bid = escHtml(chosen.book_id || defaultBid);
       const pdfP = parseInt(chosen.pdf_page, 10) || 1;
       const bbs = escHtml(JSON.stringify(Array.isArray(chosen.bboxes) ? chosen.bboxes : []));
       const lbl = escHtml(chosen.subheading || chosen.section_title || "AI 循证定位页");
       const cid = escHtml(chosen.chunk_id ? `${chosen.book_id || defaultBid}:${chosen.chunk_id}` : "");
-      const disp = overrideText || formatEvidenceTagText(chosen, multiBook);
+      const disp = overrideText && chosen === ev ? overrideText : formatEvidenceTagText(chosen, multiBook);
       const tip = `点击在右侧定位《${chosen.book_title || shortBookTitle(chosen.book_id)}》${chosen.page_label || ""}（${chosen.subheading || chosen.section_title || "原书段落"}）`;
       return stashHtml(`<button type="button" class="ai-page-pill" data-action="${escHtml(actionName)}" data-book-id="${bid}" data-page="${pdfP}" data-bboxes="${bbs}" data-label="${lbl}" data-chunk-id="${cid}" title="${escHtml(tip)}">${escHtml(disp)}</button>`);
     };
@@ -5067,6 +5125,7 @@
         const ePdf = parseInt(e.pdf_page, 10);
         const eBp = e.book_page !== null && e.book_page !== undefined ? parseInt(e.book_page, 10) : (off > 0 && ePdf > off ? ePdf - off : null);
         if (citeKind === "pdf") return ePdf === num;
+        if (legacyNativePdfMode && citeKind === "page_zh") return ePdf === num || (off > 0 && eBp === num);
         if (citeKind === "printed") return off > 0 ? eBp === num : ePdf === num;
         return (off > 0 ? eBp === num : ePdf === num) || ePdf === num;
       };
@@ -5076,7 +5135,7 @@
       if (cands.length === 1) return cands[0];
       let best = cands[0], bestOv = -1;
       for (const c of cands) {
-        const ov = bigramOverlapScore(lineBigrams, `${c.section_title || ""} ${c.subheading || ""} ${c.snippet || c.text || ""}`);
+        const ov = bigramOverlapScore(lineDistinctBigrams.size ? lineDistinctBigrams : lineBigrams, `${c.section_title || ""} ${c.subheading || ""} ${c.snippet || c.text || ""}`);
         if (ov > bestOv) { bestOv = ov; best = c; }
       }
       return best;
@@ -5089,12 +5148,21 @@
       const explicitBid = findMentionedBookIdInText(beforeTxt.slice(-90));
       const matchedEv = pickBestEvidenceByPage(explicitBid || (multiBook ? null : defaultBid), n, citeKind);
       if (matchedEv) {
-        return mkEvPill(matchedEv, multiBook ? formatEvidenceTagText(matchedEv, true) : displayTxt);
+        // 旧版 iPad 返回的 raw「第 639 页」统一美化校准为「原书 P.611」或「书名 · 页码」
+        return mkEvPill(matchedEv, (legacyNativePdfMode || multiBook) ? formatEvidenceTagText(matchedEv, multiBook) : displayTxt);
+      }
+      // 幻觉页码 / 正文内部交叉引用页码（如 2541）兜底重锚定：按高区分度特征词找到真正包含该医学事实的证据页
+      if (evidences.length >= 1 && lineDistinctBigrams.size >= 4) {
+        const { bestAlt, bestOv } = findBestDistinctEvidence(null);
+        if (bestAlt && bestOv >= 4) {
+          return mkEvPill(bestAlt, formatEvidenceTagText(bestAlt, multiBook));
+        }
       }
       const targetBid = explicitBid || defaultBid;
-      const pdfP = resolveCitationToPdfPage(targetBid, n, citeKind, citedPages, pageBboxes);
+      const pdfP = resolveCitationToPdfPage(targetBid, n, citeKind, citedPages, pageBboxes, legacyNativePdfMode);
       const bbs = escHtml(JSON.stringify((pageBboxes && pageBboxes[String(pdfP)]) || []));
-      return stashHtml(`<button type="button" class="ai-page-pill" data-action="${escHtml(actionName)}" data-book-id="${escHtml(targetBid)}" data-page="${pdfP}" data-bboxes="${bbs}" data-label="AI 循证定位页" title="点击跳转至《${escHtml(shortBookTitle(targetBid))}》对应页">${displayTxt}</button>`);
+      const dispTxt = legacyNativePdfMode ? formatPageLabel(pdfP, null, getBookOffsetById(targetBid)) : displayTxt;
+      return stashHtml(`<button type="button" class="ai-page-pill" data-action="${escHtml(actionName)}" data-book-id="${escHtml(targetBid)}" data-page="${pdfP}" data-bboxes="${bbs}" data-label="AI 循证定位页" title="点击跳转至《${escHtml(shortBookTitle(targetBid))}》对应页">${escHtml(dispTxt)}</button>`);
     };
 
     const resolveFigureBookId = (cleanLbl, matchOffset) => {
@@ -5423,7 +5491,7 @@
       return;
     }
     const reader = resp.body.getReader(), dec = new TextDecoder("utf-8");
-    let rawAcc = "", buf = "";
+    let rawAcc = "", buf = "", receivedServerEvidences = false;
     box.textContent = "";
     while (true) {
       const { done, value } = await reader.read(); if (done) break;
@@ -5437,7 +5505,10 @@
           if (obj.meta) {
             state.aiCurrentFigures = obj.meta.figures || [];
             state.aiCurrentPageBboxes = obj.meta.page_bboxes || {};
-            if (Array.isArray(obj.meta.evidences)) state.aiCurrentEvidences = obj.meta.evidences;
+            if (Array.isArray(obj.meta.evidences) && obj.meta.evidences.length) {
+              state.aiCurrentEvidences = obj.meta.evidences;
+              receivedServerEvidences = true;
+            }
             renderAiFiguresStrip(state.aiCurrentFigures, activeBid);
           }
           if (obj.error) { box.textContent += `\n\n[提示] ${obj.error}`; return; }
@@ -5467,7 +5538,25 @@
     }
     const cleanBody = rawAcc.split("---HANDOFF---")[0].trim();
     state.aiCurrentRawAnswer = cleanBody;
-    if (cleanBody) box.innerHTML = renderRichAiHtml(cleanBody, activeBid, { evidences: state.aiCurrentEvidences, pageBboxes: state.aiCurrentPageBboxes });
+    const legacyPdf = !receivedServerEvidences && isLegacyNativeIpadBackend();
+    if (!receivedServerEvidences && cleanBody && isLegacyNativeIpadBackend()) {
+      try {
+        const sRes = await apiJson("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q, book_id: activeBid, book_ids: [activeBid], top_k: 20 }),
+        });
+        state.aiCurrentEvidences = collectAllSearchEvidencesForVerification(sRes, [activeBid], 24);
+      } catch (_) {}
+    }
+    if (cleanBody) {
+      box.innerHTML = renderRichAiHtml(cleanBody, activeBid, {
+        evidences: state.aiCurrentEvidences,
+        pageBboxes: state.aiCurrentPageBboxes,
+        legacyNativePdfMode: legacyPdf,
+        query: q,
+      });
+    }
     saveCurrentBookAiSession();
 
     // 若用户主动询问示意图/流程图/步骤图，自动触发矢量临床示意图绘制
@@ -5501,7 +5590,8 @@
     const off = getBookOffsetById(state.bookId);
     box.innerHTML = state.aiHandoffs.map((h) => {
       const isRelay = state.aiRelayHandoff && state.aiRelayHandoff.id === h.id;
-      const bulletsHtml = (h.digest_bullets || []).map((b) => `<li>${linkifyInlineAiTokens(escHtml(b), h.book_id, { citedPages: h.cited_pages || [] })}</li>`).join("");
+      const legacyPdf = isLegacyNativeIpadBackend();
+      const bulletsHtml = (h.digest_bullets || []).map((b) => `<li>${linkifyInlineAiTokens(escHtml(b), h.book_id, { citedPages: h.cited_pages || [], legacyNativePdfMode: legacyPdf, query: h.question || "" })}</li>`).join("");
       const citedList = (h.cited_pages && h.cited_pages.length) ? h.cited_pages.slice(0, 4) : (h.pdf_page ? [h.pdf_page] : []);
       const pgBtns = citedList.map((pp) => `<button type="button" class="ai-page-pill" data-action="ai-jump-page" data-book-id="${escHtml(h.book_id)}" data-page="${pp}">${escHtml(formatPageLabel(pp, null, off))}</button>`).join("");
       const figs = h.figures || [];
@@ -5523,7 +5613,7 @@
           ${miniMedia.length ? `<div class="handoff-mini-figs">${miniMedia.join("")}</div>` : ""}
           <details style="font-size:11.5px;color:var(--text-3);">
             <summary style="cursor:pointer;">展开完整解析（0 Token 重看 · 页码/图号可点）</summary>
-            <div class="ai-rich-prose" style="margin-top:6px;color:var(--text-2);font-size:12.5px;line-height:1.65;">${renderRichAiHtml(h.full_answer || "", h.book_id, { citedPages: h.cited_pages || [] })}</div>
+            <div class="ai-rich-prose" style="margin-top:6px;color:var(--text-2);font-size:12.5px;line-height:1.65;">${renderRichAiHtml(h.full_answer || "", h.book_id, { citedPages: h.cited_pages || [], legacyNativePdfMode: legacyPdf, query: h.question || "" })}</div>
           </details>
           <div class="handoff-actions">
             <div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">
@@ -5802,6 +5892,7 @@
 
     if (out.length < maxCount) {
       for (const h of (data.hits || [])) {
+        if (isNoiseTocOrMetaChunk(h)) continue;
         if (scopeId !== "all" && h.scope_id && h.scope_id !== scopeId) continue;
         if (!matchesAllReq(h)) continue;
         pushItem(h, "");
@@ -5811,12 +5902,51 @@
     return out;
   }
 
-  function renderWikiAiRichHtml(rawText, primaryBookId, evidences = null, multiBook = false) {
+  function collectAllSearchEvidencesForVerification(data, effBookIds, maxCount = 30) {
+    if (!data) return [];
+    const out = [];
+    const seen = new Set();
+    const pushItem = (it) => {
+      if (!it || isNoiseTocOrMetaChunk(it) || out.length >= maxCount) return;
+      const bid = it.book_id || (effBookIds && effBookIds[0]) || state.bookId;
+      const cid = it.chunk_id;
+      const uk = `${bid}:${cid !== undefined && cid !== null ? cid : it.pdf_page}`;
+      if (seen.has(uk)) return;
+      seen.add(uk);
+      const off = getBookOffsetById(bid);
+      const pp = parseInt(it.pdf_page, 10) || 1;
+      const realBp = off > 0 ? (pp > off ? pp - off : null) : null;
+      const bInfo = getBookInfoById(bid);
+      const rawTxt = String(it.clean_full_text || it.clean_summary_text || it.text || "").replace(/\s+/g, " ").trim();
+      out.push({
+        ref_id: `E${out.length + 1}`,
+        book_id: bid,
+        book_title: (bInfo && bInfo.title) || it.book_title || bid,
+        chunk_id: cid,
+        pdf_page: pp,
+        book_page: realBp,
+        page_offset: off,
+        page_label: formatPageLabel(pp, realBp, off),
+        section_title: String(it.section_title || "").split(" · ").pop() || "",
+        subheading: String(it.subheading || it.section_title || "").split(" · ").pop() || "",
+        bboxes: Array.isArray(it.bboxes) ? it.bboxes.slice(0, 6) : [],
+        snippet: rawTxt.slice(0, 600),
+      });
+    };
+    for (const h of (data.hits || [])) pushItem(h);
+    for (const c of (data.structured_categories || [])) {
+      for (const it of (c.items || [])) pushItem(it);
+    }
+    return out;
+  }
+
+  function renderWikiAiRichHtml(rawText, primaryBookId, evidences = null, multiBook = false, extraOpts = {}) {
     const evs = Array.isArray(evidences) ? evidences : (state.wikiAiEvidences || []);
     return renderRichAiHtml(rawText, primaryBookId, {
       evidences: evs,
       actionName: "wiki-ai-preview-page",
       multiBook,
+      ...extraOpts,
     });
   }
 
@@ -5919,7 +6049,7 @@
       }
 
       const reader = resp.body.getReader(), dec = new TextDecoder("utf-8");
-      let rawAcc = "", buf = "", streamErr = "";
+      let rawAcc = "", buf = "", streamErr = "", receivedServerEvidences = false;
       if (bodyEl) bodyEl.textContent = "";
       while (true) {
         const { done, value } = await reader.read();
@@ -5934,6 +6064,7 @@
             const obj = JSON.parse(p);
             if (obj.meta && Array.isArray(obj.meta.evidences) && obj.meta.evidences.length) {
               state.wikiAiEvidences = obj.meta.evidences;
+              receivedServerEvidences = true;
             }
             if (obj.error) { streamErr = obj.error; break; }
             if (obj.token) {
@@ -5949,13 +6080,23 @@
       }
 
       const cleanBody = rawAcc.split("---HANDOFF---")[0].trim();
-      const finalMulti = effBookIds.length > 1 || new Set((state.wikiAiEvidences || []).map((e) => e.book_id)).size > 1;
+      const legacyPdf = !receivedServerEvidences && isLegacyNativeIpadBackend();
+      const verifyEvs = receivedServerEvidences
+        ? state.wikiAiEvidences
+        : collectAllSearchEvidencesForVerification(data, effBookIds, 30);
+      if (!receivedServerEvidences && verifyEvs.length) {
+        state.wikiAiEvidences = verifyEvs;
+      }
+      const finalMulti = effBookIds.length > 1 || new Set((verifyEvs || []).map((e) => e.book_id)).size > 1;
       if (cleanBody && bodyEl) {
-        bodyEl.innerHTML = renderWikiAiRichHtml(cleanBody, primaryBid, state.wikiAiEvidences, finalMulti);
+        bodyEl.innerHTML = renderWikiAiRichHtml(cleanBody, primaryBid, verifyEvs, finalMulti, {
+          legacyNativePdfMode: legacyPdf,
+          query: q,
+        });
       } else if (bodyEl) {
         const fallbackMd = buildLocalWikiFallbackSummary(q, data, effBookIds, state.wikiAiEvidences);
         bodyEl.innerHTML =
-          renderWikiAiRichHtml(fallbackMd, primaryBid, state.wikiAiEvidences, finalMulti) +
+          renderWikiAiRichHtml(fallbackMd, primaryBid, state.wikiAiEvidences, finalMulti, { query: q }) +
           `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-3);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <span>大模型暂不可用（${escHtml(streamErr || "未配置或离线")}），已自动展示本地 BGE 0 Token 精炼要点。</span>
             <button type="button" class="btn-secondary" style="font-size:11.5px;padding:4px 10px;" data-action="open-ai-settings">⚙ 配置 API</button>
