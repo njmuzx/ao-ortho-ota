@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-page-filter="normal" data-font="sans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AO骨科精读" />
+  <title>骨科智能知识库与临床精读系统</title>
+  <link rel="icon" href="/static/app.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/static/styles.css?v=7.2.2" />
+</head>
+<body>
+  <!-- ==================== 52px 极简单顶栏 + 书架与三工作台导航 ==================== -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <button type="button" class="icon-btn active" id="libraryNavBtn" data-action="open-library" title="书架与书籍分类管理 (L)">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="btn-label-md">书架</span>
+      </button>
+      <button type="button" class="book-pill-btn hidden" id="currentBookPill" data-action="open-library" title="点击返回书架切换书籍">
+        <span class="book-pill-cat" id="currentBookCat">创伤骨科</span>
+        <span class="book-pill-title" id="currentBookTitle">骨折治疗的AO原则</span>
+      </button>
+      <button type="button" class="icon-btn hidden" id="tocToggleBtn" data-action="toggle-toc" title="教材目录、书签与手写页 (M)">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        <span class="btn-label-md">目录</span>
+      </button>
+      <button type="button" class="icon-btn hidden" id="navBackBtn" data-action="nav-back" title="返回上一个阅读位置 (Alt+←)">
+        <svg class="ico" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        <span id="navBackLabel">返回</span>
+      </button>
+    </div>
+
+    <nav class="mode-switcher" id="modeSwitcher" aria-label="主工作台切换">
+      <button type="button" class="mode-btn" data-action="switch-mode" data-val="reader">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        <span>原书精读</span>
+      </button>
+      <button type="button" class="mode-btn" data-action="switch-mode" data-val="wiki">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>临床百科</span>
+      </button>
+      <button type="button" class="mode-btn" data-action="switch-mode" data-val="hub">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        <span>学习与题库</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <form class="topbar-search" id="searchForm" autocomplete="off">
+        <input type="text" id="searchInput" placeholder="搜桡骨 / 胫骨平台 / 41-C3 / 入路..." />
+        <button type="button" class="search-clear-btn" id="searchClearBtn" data-action="clear-search">✕</button>
+        <button type="submit" class="search-go-btn">检索</button>
+      </form>
+      <button type="button" class="icon-btn" id="pencilToggleBtn" data-action="toggle-pencil-bar" title="Apple Pencil 手写批注 (P)">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span class="btn-label-md">手写</span>
+      </button>
+      <button type="button" class="icon-btn" id="aiOpenBtn" data-action="open-llm-modal" title="云端/离线 AI 临床助教与快速交接记录">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a4 4 0 0 1 4 4v1h1a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-1v1a4 4 0 0 1-8 0v-1H7a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3h1V6a4 4 0 0 1 4-4z"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/></svg>
+        <span class="btn-label-md">AI</span>
+      </button>
+      <button type="button" class="icon-btn" id="displayMenuBtn" data-popover="displayPopover" title="排版与显示设置">
+        <span style="font-weight:700;">Aa</span>
+      </button>
+      <button type="button" class="icon-btn" id="moreMenuBtn" data-popover="morePopover" title="更多工具与 iPad 无线连读">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 书架首页 + 三大无感切换主工作台 ==================== -->
+  <main class="app-views">
+    <!-- ========== 最前端视图 0：书架与文献分类管理首页 (#viewLibrary) ========== -->
+    <section class="view-pane" id="viewLibrary">
+      <div class="library-scroll">
+        <div class="library-inner">
+          <!-- 上次阅读一键续读横幅 -->
+          <div class="library-resume-banner hidden" id="libraryResumeBanner"></div>
+
+          <!-- 书架工具栏：分类管理 + 搜索 + 导入新书 -->
+          <div class="library-header-card">
+            <div class="library-head-row">
+              <div>
+                <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.01em;">我的医学书架与知识库</h2>
+                <div style="font-size:12.5px;color:var(--text-3);margin-top:2px;">按骨科亚专业分类管理教材，每本书独立保存阅读位置、手写批注、书签与学习进度</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input type="text" class="form-input" id="librarySearchInput" placeholder="搜索书架书名 / 标签..." style="width:210px;" />
+                <button type="button" class="btn-secondary hidden" id="libPcSyncBtn" data-action="open-pc-sync-modal" style="border-color:var(--accent);color:var(--accent);font-weight:700;">📥 同步电脑书库 / USB书包</button>
+                <button type="button" class="btn-secondary hidden" id="libAirdropBtn" data-action="open-airdrop-modal" style="border-color:var(--accent);color:var(--accent);font-weight:700;">📡 AirDrop 互传</button>
+                <button type="button" class="btn-secondary" id="libOtaUpdateBtn" data-action="open-ota-modal">🔄 版本同步更新</button>
+                <button type="button" class="btn-secondary" data-action="open-category-manager">⚙ 分类管理</button>
+                <button type="button" class="btn-primary" data-action="open-import-modal">＋ 导入新 PDF 教材</button>
+              </div>
+            </div>
+            <div class="library-cat-bar" id="libraryCategoryBar"></div>
+            <div class="library-import-banner hidden" id="libraryImportBanner"></div>
+          </div>
+
+          <!-- 书籍封面网格 -->
+          <div class="library-grid" id="libraryGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 工作台 1：原书精读 ========== -->
+    <section class="view-pane hidden" id="viewReader">
+      <div class="study-step-bar hidden" id="studyStepBar">
+        <div style="font-weight:700;color:var(--accent);white-space:nowrap;" id="studyStepTitle">精修中</div>
+        <div class="study-step-pills">
+          <button type="button" class="step-pill" data-action="toggle-brief">① 6维导读</button>
+          <button type="button" class="step-pill" data-action="toggle-pencil-bar">② Pencil批注</button>
+          <button type="button" class="step-pill" data-action="open-five-questions">③ 主刀五问</button>
+          <button type="button" class="step-pill" data-action="launch-section-quiz">④ 本节通关</button>
+          <button type="button" class="mini-link-btn" data-action="exit-study-bar">✕</button>
+        </div>
+      </div>
+
+      <div class="reader-stage" id="readerStage">
+        <!-- 轻巧悬浮阅读控制条 -->
+        <div class="reader-float-bar">
+          <div class="float-pill">
+            <span class="reader-breadcrumb" id="readerBreadcrumb">正在恢复上次阅读位置...</span>
+          </div>
+          <div class="float-pill">
+            <button type="button" class="icon-btn" id="bookmarkBtn" data-action="toggle-bookmark" title="书签" style="min-height:30px;padding:0 7px;">☆</button>
+            <button type="button" class="icon-btn" id="marginPadBtn" data-action="toggle-margin-pad" title="页旁点阵手写留白纸" style="min-height:30px;padding:0 8px;">留白纸</button>
+            <button type="button" class="icon-btn" data-action="toggle-brief" title="本节 6 维术前临床速查" style="min-height:30px;padding:0 8px;">速查</button>
+            <button type="button" class="icon-btn" id="readerMoreToolsBtn" data-popover="readerToolsPopover" title="笔记 / 双页对照 / 框选摘图" style="min-height:30px;padding:0 8px;">工具 ▾</button>
+            <button type="button" class="icon-btn" data-action="toggle-immersive" title="纯净全屏看书 (F / 轻点书页中央)" style="min-height:30px;padding:0 9px;color:var(--accent);font-weight:700;">⛶ 全屏</button>
+          </div>
+        </div>
+
+        <!-- 批注胶囊拖动四边磁吸预览指示层 -->
+        <div class="pencil-dock-zones-overlay hidden" id="pencilDockZonesOverlay" aria-hidden="true">
+          <div class="pencil-dock-zone zone-top" data-dock-zone="top"><span class="dock-zone-badge" data-default-label="顶部居中">顶部居中</span></div>
+          <div class="pencil-dock-zone zone-bottom" data-dock-zone="bottom"><span class="dock-zone-badge" data-default-label="底部居中">底部居中</span></div>
+          <div class="pencil-dock-zone zone-left" data-dock-zone="left"><span class="dock-zone-badge" data-default-label="左侧竖排">左侧竖排</span></div>
+          <div class="pencil-dock-zone zone-right" data-dock-zone="right"><span class="dock-zone-badge" data-default-label="右侧竖排">右侧竖排</span></div>
+        </div>
+
+        <!-- 简约上下左右居中磁吸 Apple Pencil 胶囊工具条（左右自动竖排） -->
+        <div class="pencil-toolbar dock-bottom hidden" id="pencilToolbar">
+          <div class="pencil-drag-handle" id="pencilDragHandle" title="拖动吸附至上 / 下 / 左 / 右居中位置（左右自动竖排）">⋮⋮</div>
+          <div class="ptool-group">
+            <button type="button" class="ptool-btn ptool-icon active" id="penToolBtn" data-action="set-ink-tool" data-val="pen" title="钢笔（再点切换：带笔锋 / 角度识别 / 无笔锋）" aria-label="钢笔">
+              <svg class="ptool-svg" viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="1.5" fill="currentColor" stroke="none"/></svg>
+              <span class="ptool-sub-badge" id="penTipSubBadge">锋</span>
+            </button>
+            <button type="button" class="ptool-btn ptool-icon" id="pencilToolBtn" data-action="set-ink-tool" data-val="pencil" title="铅笔（再点切换：2H / HB / 2B / 4B）" aria-label="铅笔">
+              <svg class="ptool-svg" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/><path d="M5.5 16.5 8 19"/></svg>
+              <span class="ptool-sub-badge" id="pencilGradeSubBadge">HB</span>
+            </button>
+            <button type="button" class="ptool-btn ptool-icon" id="hlToolBtn" data-action="set-ink-tool" data-val="hl" title="荧光笔（再点切换：随意涂 / 精准选字）" aria-label="荧光笔">
+              <svg class="ptool-svg" viewBox="0 0 24 24"><path d="m9 11-6 6v3h3l6-6"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/><path d="M4 21h16" stroke-width="2.4" opacity="0.55"/></svg>
+              <span class="ptool-sub-badge" id="hlModeSubBadge">涂</span>
+            </button>
+            <button type="button" class="ptool-btn ptool-icon" id="arrowToolBtn" data-action="set-ink-tool" data-val="arrow" title="骨科力线 / 螺钉方向箭头" aria-label="力线">
+              <svg class="ptool-svg" viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><line x1="6.5" y1="17.5" x2="19" y2="5"/><polyline points="12 5 19 5 19 12"/></svg>
+            </button>
+            <button type="button" class="ptool-btn ptool-icon" id="eraserToolBtn" data-action="set-ink-tool" data-val="eraser" title="橡皮擦（再点切换：局部精准擦 / 整笔快速擦）" aria-label="橡皮擦">
+              <svg class="ptool-svg" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+              <span class="ptool-sub-badge" id="eraserModeSubBadge">局</span>
+            </button>
+          </div>
+          <div class="ptool-group">
+            <button type="button" class="active-color-btn" id="activeColorSwatchBtn" data-popover="customColorPopover" title="点击打开调色板" aria-label="选择颜色">
+              <span class="active-color-core" id="activeColorCore" style="background:#0f172a;"></span>
+            </button>
+          </div>
+          <div class="ptool-group" id="inkWidthGroup">
+            <button type="button" class="size-slot-btn" id="sizeSlotBtn0" data-action="select-size-slot" data-slot="0" title="小笔尖（再次点击调整本区间 1–10 档，与中/大零重叠）">
+              <span class="width-dot" id="sizeSlotDot0" style="width:5px;height:5px;"></span>
+              <span class="size-slot-lvl" id="sizeSlotLvl0">小</span>
+            </button>
+            <button type="button" class="size-slot-btn active" id="sizeSlotBtn1" data-action="select-size-slot" data-slot="1" title="中笔尖（再次点击调整本区间 1–10 档，与小/大零重叠）">
+              <span class="width-dot" id="sizeSlotDot1" style="width:8px;height:8px;"></span>
+              <span class="size-slot-lvl" id="sizeSlotLvl1">中</span>
+            </button>
+            <button type="button" class="size-slot-btn" id="sizeSlotBtn2" data-action="select-size-slot" data-slot="2" title="大笔尖（再次点击调整本区间 1–10 档，与小/中零重叠）">
+              <span class="width-dot" id="sizeSlotDot2" style="width:12px;height:12px;"></span>
+              <span class="size-slot-lvl" id="sizeSlotLvl2">大</span>
+            </button>
+          </div>
+          <div class="ptool-group">
+            <button type="button" class="ptool-btn ptool-icon" data-action="ink-undo" title="撤销" aria-label="撤销">
+              <svg class="ptool-svg" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+            </button>
+            <button type="button" class="ptool-btn ptool-icon" data-action="ink-redo" title="重做" aria-label="重做">
+              <svg class="ptool-svg" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+            </button>
+            <button type="button" class="ptool-btn ptool-icon" id="pencilMoreBtn" data-popover="pencilMorePopover" title="更多书写选项（留白纸 / 笔键 / 清空 / 导出）" aria-label="更多书写选项">
+              <svg class="ptool-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>
+            </button>
+          </div>
+          <button type="button" class="ptool-btn ptool-icon" data-action="toggle-pencil-bar" title="收起批注胶囊" aria-label="收起">✕</button>
+        </div>
+
+        <button type="button" class="page-turn-paddle left" data-action="prev-page" title="上一页 (←)">‹</button>
+        <button type="button" class="page-turn-paddle right" data-action="next-page" title="下一页 (→)">›</button>
+        <button type="button" class="thumb-eraser-btn hidden" id="thumbHoldEraserBtn" title="按住此键时落笔即为橡皮擦，松手立即恢复画笔">按住即橡皮</button>
+
+        <div class="reader-split-body">
+          <div class="pinned-pane hidden" id="pinnedPane">
+            <div class="pinned-head">
+              <span id="pinnedTitle">对照页</span>
+              <div style="display:flex;gap:4px;">
+                <button type="button" class="mini-link-btn" data-action="jump-pinned">主屏打开</button>
+                <button type="button" class="mini-link-btn" data-action="unpin-page">取消 ✕</button>
+              </div>
+            </div>
+            <div class="pinned-scroll"><img id="pinnedImg" alt="对照页" /></div>
+          </div>
+
+          <div class="reader-scroll" id="readerScroll">
+            <div class="reader-canvas-row" id="readerCanvasRow">
+              <div class="page-frame-wrap" id="pageFrameWrap">
+                <img class="page-img" id="pageImg" alt="教材页面" draggable="false" />
+                <div class="book-turn-under-shadow hidden" id="bookTurnUnderShadow"></div>
+                <div class="book-turn-ghost hidden" id="bookTurnGhost">
+                  <img id="bookTurnGhostImg" alt="" draggable="false" />
+                  <div class="book-turn-lighting"></div>
+                </div>
+                <div class="bbox-overlay" id="bboxOverlay"></div>
+                <canvas class="ink-canvas" id="inkCanvas"></canvas>
+                <canvas class="pen-hover-canvas" id="penHoverCanvas"></canvas>
+                <div class="crop-rect-box hidden" id="cropRectBox"></div>
+                <div class="text-hl-action-bar hidden" id="textHlActionBar">
+                  <span class="text-hl-preview" id="textHlPreview"></span>
+                  <button type="button" class="mini-link-btn" data-action="text-hl-copy">复制文字</button>
+                  <button type="button" class="mini-link-btn" data-action="text-hl-ask-ai">问AI/交接</button>
+                  <button type="button" class="mini-link-btn" data-action="text-hl-save-note">存笔记</button>
+                  <button type="button" class="mini-link-btn" style="color:var(--danger);" data-action="text-hl-undo">撤销</button>
+                  <button type="button" class="mini-link-btn" data-action="text-hl-close">✕</button>
+                </div>
+              </div>
+
+              <div class="margin-pad hidden" id="marginPad">
+                <div class="margin-pad-head">
+                  <span>本页留白手写笔记本</span>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="mini-link-btn" style="color:var(--danger);" data-action="clear-margin-note" title="清空本页留白手写与文字">清空留白</button>
+                    <button type="button" class="mini-link-btn" data-action="toggle-margin-pad">收起 ✕</button>
+                  </div>
+                </div>
+                <textarea class="margin-note-input" id="marginNoteInput" placeholder="可键入本页口诀要点，下方点阵区直接用 Apple Pencil 绘图记笔记（自动保存）..."></textarea>
+                <div class="margin-canvas-wrap" id="marginCanvasWrap">
+                  <canvas class="ink-canvas" id="marginInkCanvas"></canvas>
+                  <canvas class="pen-hover-canvas" id="marginHoverCanvas"></canvas>
+                </div>
+              </div>
+
+              <div class="text-pane hidden" id="textPane">
+                <div class="hl-toolbar">
+                  <span>点击任意段落即可荧光笔标注：</span>
+                  <div class="hl-color-group" id="hlColorGroup">
+                    <button type="button" class="hl-dot-btn active" data-action="set-hl-color" data-val="yellow">重点黄</button>
+                    <button type="button" class="hl-dot-btn" data-action="set-hl-color" data-val="green">技巧绿</button>
+                    <button type="button" class="hl-dot-btn" data-action="set-hl-color" data-val="red">陷阱红</button>
+                    <button type="button" class="hl-dot-btn" data-action="set-hl-color" data-val="none">擦除</button>
+                  </div>
+                </div>
+                <div id="ocrLinesContainer"></div>
+              </div>
+            </div>
+            <!-- 无缝上下滚动多页虚拟容器 -->
+            <div class="seamless-pages-col hidden" id="seamlessPagesCol"></div>
+          </div>
+        </div>
+
+        <!-- 左下角可折叠 Mini 小目录浮窗 -->
+        <aside class="mini-toc-panel hidden" id="miniTocPanel" aria-label="左下角小目录">
+          <div class="mini-toc-head">
+            <strong id="miniTocBookTitle">本书小目录</strong>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" class="mini-link-btn" data-action="open-full-toc-from-mini" title="打开完整目录抽屉">完整 ↗</button>
+              <button type="button" class="icon-btn" style="min-height:26px;padding:0 6px;" data-action="toggle-mini-toc" title="收起小目录">✕</button>
+            </div>
+          </div>
+          <div class="mini-toc-search-wrap">
+            <input type="text" id="miniTocFilterInput" placeholder="快速筛选章节或页码..." autocomplete="off" />
+          </div>
+          <div class="mini-toc-list" id="miniTocList"></div>
+        </aside>
+
+        <div class="filmstrip-bar hidden" id="filmstripBar"></div>
+
+        <!-- 底部悬浮翻页胶囊（原书页码优先直跳 + 左下角 Mini 小目录入口） -->
+        <div class="bottom-dock" id="bottomDock">
+          <button type="button" class="icon-btn" id="miniTocToggleBtn" data-action="toggle-mini-toc" title="打开/收起左下角小目录" style="font-size:12px;padding:0 8px;gap:4px;">
+            <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1.3" fill="currentColor"/><circle cx="4" cy="12" r="1.3" fill="currentColor"/><circle cx="4" cy="18" r="1.3" fill="currentColor"/></svg>
+            <span>目录</span>
+          </button>
+          <span class="dock-divider"></span>
+          <button type="button" class="icon-btn" data-action="prev-page" title="上一页 (←)">‹</button>
+          <div class="scrubber-wrap">
+            <div class="scrubber-bubble hidden" id="scrubberBubble">原书 P.1</div>
+            <input type="range" id="pageSlider" min="1" max="742" value="29" />
+          </div>
+          <div class="page-jump-wrap" title="直接输入原书印刷页码回车跳转（如 492）">
+            <span id="pagePrefixLabel">原书 P.</span>
+            <input type="number" class="page-jump-input" id="pageJumpInput" min="1" max="714" value="1" />
+            <span id="pageTotalLabel" style="color:var(--text-3);white-space:nowrap;">/ 714</span>
+          </div>
+          <button type="button" class="icon-btn" data-action="next-page" title="下一页 (→)">›</button>
+          <span class="dock-divider"></span>
+          <button type="button" class="icon-btn" id="flowModeQuickBtn" data-action="toggle-page-flow" title="切换单页锁死 / 无缝上下滚动" style="font-size:12px;font-weight:700;padding:0 7px;">单页</button>
+          <button type="button" class="icon-btn" data-action="toggle-filmstrip" title="缩略图胶片条" style="font-size:12px;">缩略图</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 工作台 2：UpToDate 级临床百科双栏检索 (#viewWiki) ========== -->
+    <section class="view-pane hidden" id="viewWiki">
+      <div class="wiki-layout">
+        <div class="wiki-main" id="wikiMainScroll">
+          <div class="wiki-inner">
+            <div class="wiki-hero-bar">
+              <form class="wiki-search-box" id="wikiSearchForm" autocomplete="off">
+                <svg class="ico" style="color:var(--text-3);" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="wikiSearchInput" placeholder="输入骨科部位、分型或临床问题（如：桡骨、胫骨平台、41-C3、K-L入路）..." />
+                <button type="submit" class="btn-primary">结构化精搜</button>
+                <button type="button" class="btn-ai-enhance" id="wikiAiSearchBtn" data-action="wiki-ai-search" title="结合大模型与多书向量库生成循证临床精要综述">✨ AI 加强检索</button>
+              </form>
+
+              <div class="wiki-book-scope-bar" id="wikiBookScopeBar">
+                <span class="wiki-book-scope-label">查阅教材：</span>
+                <button type="button" class="chip active" id="wikiScopeCurBtn" data-action="wiki-book-mode" data-val="current">仅当前书</button>
+                <button type="button" class="chip" id="wikiScopeAllBtn" data-action="wiki-book-mode" data-val="all">全选书架</button>
+                <button type="button" class="chip" id="wikiScopePickBtn" data-action="toggle-wiki-book-picker">自选多本 ▾</button>
+                <span class="wiki-book-scope-summary" id="wikiBookScopeSummary"></span>
+              </div>
+              <div class="wiki-book-picker hidden" id="wikiBookPickerPanel"></div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;" id="searchFilterChips">
+                  <button type="button" class="chip active" data-action="set-part" data-val="all">全书</button>
+                  <button type="button" class="chip" data-action="set-part" data-val="part1">第一篇·总论</button>
+                  <button type="button" class="chip" data-action="set-part" data-val="part2">第二篇·各论</button>
+                  <button type="button" class="chip" data-action="set-chunk-type" data-val="figure">仅图谱</button>
+                  <select id="regionSelect" class="compact-select" title="按解剖部位筛选">
+                    <option value="all">全部部位</option>
+                    <option value="骨盆髋臼">骨盆与髋臼</option>
+                    <option value="股骨">股骨</option>
+                    <option value="胫骨平台">胫骨与膝</option>
+                    <option value="踝足">踝与足</option>
+                    <option value="肱骨">肩与肱骨</option>
+                    <option value="前臂腕手">肘/前臂/腕手</option>
+                    <option value="脊柱">脊柱</option>
+                  </select>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span id="searchStats" style="font-size:12.5px;color:var(--text-3);"></span>
+                  <button type="button" class="mini-link-btn hidden" id="saveQueryDoubtBtn" data-action="save-query-as-doubt">＋ 收入疑问本</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wiki-ai-overview-card hidden" id="wikiAiOverviewCard"></div>
+            <div id="wikiResultsContainer">
+              <div class="wiki-card">
+                <h3 class="wiki-card-title">高频骨科临床专题（点击即按「子部位 × 六大临床维度」结构化展开）</h3>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="桡骨">桡骨（远端 / 骨干 / 桡骨头）</button>
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="胫骨平台">胫骨平台</button>
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="股骨">股骨（近端 / 骨干 / 远端）</button>
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="髋臼">髋臼骨折与入路</button>
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="骨筋膜室综合征减压指征">骨筋膜室减压指征</button>
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="41-C3">41-C3 分型</button>
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="DCO">DCO 损伤控制</button>
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="DCP和LCP区别">DCP vs LCP 区别</button>
+                  <button type="button" class="wiki-scope-card" data-action="quick-query" data-q="后踝骨折固定指征">后踝固定指征</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧实时原书高清联动预览窗 -->
+        <aside class="wiki-preview" id="wikiPreviewPane">
+          <div class="wiki-preview-head">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <button type="button" class="btn-secondary mobile-preview-back" data-action="close-wiki-preview">← 返回百科</button>
+              <strong id="wikiPreviewTitle" style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">原书同步预览</strong>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+              <button type="button" class="icon-btn" data-action="wiki-preview-prev" title="预览上一页">‹</button>
+              <button type="button" class="icon-btn" data-action="wiki-preview-next" title="预览下一页">›</button>
+              <button type="button" class="btn-primary" id="wikiOpenFullBtn" data-action="wiki-open-in-reader" style="padding:5px 11px;font-size:12px;">全屏精读 & 手写 ↗</button>
+            </div>
+          </div>
+          <div class="wiki-preview-scroll" id="wikiPreviewScroll">
+            <div class="wiki-preview-empty" id="wikiPreviewEmpty">
+              <div style="font-size:14px;font-weight:600;color:var(--text-2);">点击左侧任意临床知识卡片</div>
+              <div style="font-size:12.5px;">此处将实时显示对应原书高清页面并高亮定位，左侧分类列表保持不动，方便横向对比多个入路与分型。</div>
+            </div>
+            <div class="wiki-preview-frame hidden" id="wikiPreviewFrame">
+              <div class="wiki-preview-loading hidden" id="wikiPreviewLoading">正在加载原书高清页...</div>
+              <img id="wikiPreviewImg" alt="原书预览页" />
+              <div class="bbox-overlay" id="wikiPreviewBbox"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ========== 工作台 3：学习与题库 (#viewHub) ========== -->
+    <section class="view-pane hidden" id="viewHub">
+      <div class="hub-subbar" id="hubTabs">
+        <button type="button" class="hub-tab-btn active" data-action="switch-hub-tab" data-tab="plan">四步学习路线 & 疑问本</button>
+        <button type="button" class="hub-tab-btn" data-action="switch-hub-tab" data-tab="flashcards">抽认卡 (SRS)</button>
+        <button type="button" class="hub-tab-btn" data-action="switch-hub-tab" data-tab="figures">手术图谱画廊</button>
+        <button type="button" class="hub-tab-btn" data-action="switch-hub-tab" data-tab="ao">AO/OTA 分型矩阵</button>
+        <button type="button" class="hub-tab-btn" data-action="switch-hub-tab" data-tab="glossary">英汉骨科词典</button>
+        <button type="button" class="hub-tab-btn" data-action="switch-hub-tab" data-tab="vault">手写·笔记·书签</button>
+      </div>
+
+      <div class="hub-body">
+        <div id="hubTabPlan"></div>
+        <div id="hubTabFlashcards" class="hidden"></div>
+
+        <div id="hubTabFigures" class="hidden">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="display:flex;gap:8px;flex:1;min-width:260px;flex-wrap:wrap;align-items:center;">
+              <input type="text" class="form-input" id="hubFigSearchInput" placeholder="支持自然语言 + 正文毗邻图按序召回（如：桡骨远端骨折手法复位 / 胫骨平台手术入路）..." style="flex:1;min-width:220px;max-width:460px;" />
+              <select id="hubFigAnatomySelect" class="form-select" style="width:136px;" title="按归档解剖部位筛选">
+                <option value="all">全部解剖部位</option>
+                <option value="桡骨,尺骨,腕关节">桡骨 / 尺骨 / 腕</option>
+                <option value="肱骨,肩关节,肘关节,锁骨">肱骨 / 肩 / 肘</option>
+                <option value="股骨,髋关节,转子间,股骨颈">股骨 / 髋</option>
+                <option value="胫骨,腓骨,膝关节,踝关节,髌骨">胫腓骨 / 膝 / 踝</option>
+                <option value="骨盆,髋臼">骨盆 / 髋臼</option>
+                <option value="脊柱,颈椎,胸椎,腰椎">脊柱</option>
+                <option value="跟骨,距骨,跖骨,掌骨,指骨,手,足">手 / 足</option>
+              </select>
+              <select id="hubFigTopicSelect" class="form-select" style="width:136px;" title="按归档临床主题筛选">
+                <option value="all">全部临床主题</option>
+                <option value="手法复位,闭合复位">手法 / 闭合复位</option>
+                <option value="手术入路,切口显露">手术入路 / 显露</option>
+                <option value="内固定,钢板螺钉">内固定 / 钢板螺钉</option>
+                <option value="髓内钉,外固定架">髓内钉 / 外固定架</option>
+                <option value="骨折分型,影像评估">骨折分型 / 影像</option>
+                <option value="外科解剖,生物力学">外科解剖 / 力学</option>
+                <option value="关节置换,截骨重建">关节置换 / 重建</option>
+                <option value="并发症,畸形翻修">并发症 / 翻修</option>
+              </select>
+              <select id="hubFigTypeSelect" class="form-select" style="width:108px;">
+                <option value="all">全部图表</option>
+                <option value="figure">仅插图</option>
+                <option value="table">仅表格</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" id="hubFigScopeBar">
+              <button type="button" class="chip active" data-action="set-hub-fig-scope" data-val="all">全书架图集</button>
+              <button type="button" class="chip" data-action="set-hub-fig-scope" data-val="current">仅当前书</button>
+              <span id="hubFigCount" style="font-size:12px;color:var(--text-3);margin-left:4px;"></span>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+            <button type="button" class="chip" data-action="quick-fig-query" data-q="桡骨远端骨折手法复位">桡骨远端骨折手法复位</button>
+            <button type="button" class="chip" data-action="quick-fig-query" data-q="桡骨骨折掌侧入路">桡骨骨折掌侧入路</button>
+            <button type="button" class="chip" data-action="quick-fig-query" data-q="胫骨平台手术入路">胫骨平台手术入路</button>
+            <button type="button" class="chip" data-action="quick-fig-query" data-q="髋臼入路">髋臼入路</button>
+            <button type="button" class="chip" data-action="quick-fig-query" data-q="股骨转子间骨折闭合复位">股骨转子间闭合复位</button>
+            <button type="button" class="chip" data-action="quick-fig-query" data-q="">显示全部</button>
+          </div>
+          <div class="fig-grid" id="hubFigResults"></div>
+        </div>
+
+        <div id="hubTabAo" class="hidden"></div>
+
+        <div id="hubTabGlossary" class="hidden">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;">
+            <input type="text" class="form-input" id="hubGlossaryInput" placeholder="输入英文缩写、英文术语或中文释义（如 DCO / ORIF / 锁定加压钢板）..." style="max-width:440px;" />
+            <span id="hubGlossaryCount" style="font-size:12px;color:var(--text-3);"></span>
+          </div>
+          <div class="alpha-bar" id="hubGlossaryAlpha"></div>
+          <div id="hubGlossaryResults"></div>
+        </div>
+
+        <div id="hubTabVault" class="hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="immersive-corner-bar hidden" id="immersiveCornerBar">
+    <button type="button" class="immersive-pill-btn" id="immersivePencilBtn" data-action="toggle-pencil-bar" title="全屏下开关手写批注栏">🖊️ 批注</button>
+    <button type="button" class="immersive-pill-btn" data-action="toggle-immersive" title="退出全屏阅读（或轻点书页中央）">退出全屏</button>
+  </div>
+  <div class="immersive-page-badge hidden" id="immersivePageBadge">P.1</div>
+
+  <!-- 锚定浮层：阅读器更多辅助工具 -->
+  <div class="popover hidden" id="readerToolsPopover" style="width:210px;">
+    <button type="button" class="menu-item" data-action="open-notes-drawer"><span>本页临床笔记</span></button>
+    <button type="button" class="menu-item" id="pinPageBtn" data-action="toggle-pin-page"><span>左钉右读双页对照</span></button>
+    <button type="button" class="menu-item" id="cropModeBtn" data-action="toggle-crop-mode"><span>框选摘图存为图卡</span></button>
+  </div>
+
+  <!-- 锚定浮层：钢笔笔尖模式选择（带笔锋 / 角度扁尖 / 无笔锋）与悬停预览 -->
+  <div class="popover hidden" id="penTipPopover" style="width:274px;">
+    <div class="popover-section-label" style="color:var(--accent);">选择钢笔笔尖风格</div>
+    <button type="button" class="pen-option-card active" data-action="set-pen-style" data-val="fountain">
+      <strong>✒️ 带笔锋钢笔（压感动态）</strong>
+      <span>随 Apple Pencil 压感粗细变化，收笔自然出锋</span>
+    </button>
+    <button type="button" class="pen-option-card" data-action="set-pen-style" data-val="angle_chisel">
+      <strong>📐 角度扁尖钢笔（Apple Pencil 角度识别）</strong>
+      <span>实时感知笔杆自转与倾斜方位角，横竖折笔呈扁尖粗细</span>
+    </button>
+    <div class="angle-pen-config hidden" id="anglePenConfigBox">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <span style="font-size:11.5px;font-weight:700;color:var(--accent);">笔尖角度预设与微调</span>
+        <span id="chiselAngleValLabel" style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:var(--accent);">45°</span>
+      </div>
+      <div class="angle-chip-grid" id="chiselAngleChips">
+        <button type="button" class="angle-chip-btn" data-action="set-chisel-angle" data-val="0">0°平尖</button>
+        <button type="button" class="angle-chip-btn" data-action="set-chisel-angle" data-val="30">30°</button>
+        <button type="button" class="angle-chip-btn active" data-action="set-chisel-angle" data-val="45">45°书法</button>
+        <button type="button" class="angle-chip-btn" data-action="set-chisel-angle" data-val="60">60°</button>
+        <button type="button" class="angle-chip-btn" data-action="set-chisel-angle" data-val="90">90°竖尖</button>
+        <button type="button" class="angle-chip-btn" data-action="set-chisel-angle" data-val="135">135°斜</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+        <span style="font-size:10.5px;color:var(--text-3);font-family:var(--font-mono);">0°</span>
+        <input type="range" id="chiselAngleRange" min="0" max="180" step="1" value="45" style="flex:1;accent-color:var(--accent);" />
+        <span style="font-size:10.5px;color:var(--text-3);font-family:var(--font-mono);">180°</span>
+      </div>
+      <label style="display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-2);margin-top:6px;cursor:pointer;">
+        <input type="checkbox" id="penRotateFollowChk" checked />
+        <span>实时跟随 Apple Pencil 旋转角度（关闭则锁定上述角度）</span>
+      </label>
+    </div>
+    <button type="button" class="pen-option-card" data-action="set-pen-style" data-val="fineliner">
+      <strong>🖊️ 无笔锋中性笔（恒定等宽）</strong>
+      <span>线条均匀顺滑不忽粗忽细，适合小字批注与解剖线</span>
+    </button>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);padding-top:6px;border-top:1px solid var(--border);cursor:pointer;">
+      <input type="checkbox" id="penHoverEnabledChk" checked />
+      <span>开启笔尖靠近悬停预览（实时显示笔尖状态与角度 ∠）</span>
+    </label>
+  </div>
+
+  <!-- 锚定浮层：荧光笔模式选择（随意涂 / 精准选字） -->
+  <div class="popover hidden" id="hlModePopover" style="width:254px;">
+    <div class="popover-section-label" style="color:var(--accent);">荧光笔模式</div>
+    <button type="button" class="pen-option-card active" data-action="set-hl-mode" data-val="hl_free">
+      <strong>🖍️ 随意涂（停顿 0.4s 自动拉直）</strong>
+      <span>自由涂抹标注重点，笔尖停顿一下自动拉成水平直线</span>
+    </button>
+    <button type="button" class="pen-option-card" data-action="set-hl-mode" data-val="hl_text">
+      <strong>🔤 精准框选文字（吸附 OCR 行）</strong>
+      <span>用 Apple Pencil 划过正文自动吸附文字行，无多余边框</span>
+    </button>
+  </div>
+
+  <!-- 锚定浮层：橡皮擦模式选择（局部擦 / 整笔擦） -->
+  <div class="popover hidden" id="eraserModePopover" style="width:258px;">
+    <div class="popover-section-label" style="color:var(--accent);">橡皮擦模式（均支持 1–10 档大小）</div>
+    <button type="button" class="pen-option-card active" data-action="set-eraser-mode" data-val="partial">
+      <strong>🧹 局部精准擦（仅擦除擦到的部分）</strong>
+      <span>按橡皮大小精准切掉碰到的局部笔段，保留其余笔画</span>
+    </button>
+    <button type="button" class="pen-option-card" data-action="set-eraser-mode" data-val="whole">
+      <strong>💨 整笔快速擦（触碰即整笔清除）</strong>
+      <span>笔尖轻轻划过任意笔画或荧光条即可整条擦除</span>
+    </button>
+  </div>
+
+  <!-- 锚定浮层：笔迹 / 橡皮大小 1–10 档微调滑轨 -->
+  <div class="popover hidden" id="sizeSliderPopover" style="width:248px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span class="popover-section-label" id="sizeSliderTitle" style="color:var(--accent);margin:0;">笔迹粗细（1–10 档）</span>
+      <span id="sizePreviewVal" style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:var(--accent);">5 档</span>
+    </div>
+    <div class="size-preview-stage">
+      <span class="size-preview-dot" id="sizePreviewDot"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span style="font-size:11px;color:var(--text-3);font-weight:700;">1</span>
+      <input type="range" id="sizeLevelRange" min="1" max="10" step="1" value="5" style="flex:1;accent-color:var(--accent);" />
+      <span style="font-size:11px;color:var(--text-3);font-weight:700;">10</span>
+    </div>
+  </div>
+
+  <!-- 锚定浮层：批注胶囊更多操作 -->
+  <div class="popover hidden" id="pencilMorePopover" style="width:236px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px 6px;border-bottom:1px solid var(--border);">
+      <span style="font-size:11.5px;font-weight:700;color:var(--text-3);">Apple Pencil 批注</span>
+      <span class="ink-save-badge" id="inkSaveBadge">就绪</span>
+    </div>
+    <button type="button" class="menu-item" data-action="toggle-margin-pad"><span>📝 页旁留白手写纸</span></button>
+    <button type="button" class="menu-item" id="pencilSettingsBtn" data-popover="pencilSettingsPopover"><span>⚙ 笔杆按键（按住变橡皮）</span></button>
+    <button type="button" class="menu-item active" id="palmRejectionBtn" data-action="toggle-palm-rejection"><span>🖐️ 智能掌侧防误触：已开启</span></button>
+    <button type="button" class="menu-item" id="lockPageScrollBtn" data-action="toggle-page-lock"><span>🔒 锁页防误触：已开启</span></button>
+    <button type="button" class="menu-item" data-action="ink-export-png"><span>🖼 导出带批注高清图</span></button>
+    <button type="button" class="menu-item" style="color:var(--danger);" data-action="ink-clear"><span>🗑 清空本页全部笔迹</span></button>
+  </div>
+
+  <!-- 锚定浮层：真实铅笔铅芯硬度选择（2H / HB / 2B / 4B） -->
+  <div class="popover hidden" id="pencilGradePopover" style="width:264px;">
+    <div class="popover-section-label" style="color:var(--accent);">选择铅笔铅芯硬度（真实纸纹石墨）</div>
+    <button type="button" class="pen-option-card" data-action="set-pencil-grade" data-val="2H">
+      <strong>2H 硬铅 · 细浅底稿</strong>
+      <span>线条纤细清淡，适合解剖辅助线与轻笔记</span>
+    </button>
+    <button type="button" class="pen-option-card active" data-action="set-pencil-grade" data-val="HB">
+      <strong>HB 标准铅 · 日常批注</strong>
+      <span>粗细与石墨浓淡均衡，最接近真实纸笔手感</span>
+    </button>
+    <button type="button" class="pen-option-card" data-action="set-pencil-grade" data-val="2B">
+      <strong>2B 软铅 · 深浓勾勒</strong>
+      <span>石墨浓郁厚实，适合重点圈画与骨折线描绘</span>
+    </button>
+    <button type="button" class="pen-option-card" data-action="set-pencil-grade" data-val="4B">
+      <strong>4B 素描铅 · 浓黑宽锋</strong>
+      <span>松软浓黑大颗粒，倾斜笔杆可自然涂抹阴影</span>
+    </button>
+  </div>
+
+  <!-- 锚定浮层：GoodNotes 风格自定义调色板（点旁边关闭绝不留误触笔迹） -->
+  <div class="popover hidden" id="customColorPopover" style="width:276px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span class="popover-section-label" style="color:var(--accent);margin:0;">自定义画笔 / 荧光笔颜色</span>
+      <span id="customColorPreviewHex" style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);">#0f766e</span>
+    </div>
+    <div class="color-preset-grid">
+      <button type="button" class="color-preset-dot" style="background:#0f172a;" data-action="pick-custom-preset" data-val="#0f172a" title="墨黑"></button>
+      <button type="button" class="color-preset-dot" style="background:#334155;" data-action="pick-custom-preset" data-val="#334155" title="石墨灰"></button>
+      <button type="button" class="color-preset-dot" style="background:#64748b;" data-action="pick-custom-preset" data-val="#64748b" title="浅铅灰"></button>
+      <button type="button" class="color-preset-dot" style="background:#78350f;" data-action="pick-custom-preset" data-val="#78350f" title="暖褐"></button>
+      <button type="button" class="color-preset-dot" style="background:#dc2626;" data-action="pick-custom-preset" data-val="#dc2626" title="动脉红"></button>
+      <button type="button" class="color-preset-dot" style="background:#e11d48;" data-action="pick-custom-preset" data-val="#e11d48" title="玫瑰红"></button>
+      <button type="button" class="color-preset-dot" style="background:#ea580c;" data-action="pick-custom-preset" data-val="#ea580c" title="珊瑚橘"></button>
+      <button type="button" class="color-preset-dot" style="background:#d97706;" data-action="pick-custom-preset" data-val="#d97706" title="琥珀金"></button>
+      <button type="button" class="color-preset-dot" style="background:#eab308;" data-action="pick-custom-preset" data-val="#eab308" title="荧光亮黄"></button>
+      <button type="button" class="color-preset-dot" style="background:#65a30d;" data-action="pick-custom-preset" data-val="#65a30d" title="青柠绿"></button>
+      <button type="button" class="color-preset-dot" style="background:#16a34a;" data-action="pick-custom-preset" data-val="#16a34a" title="安全绿"></button>
+      <button type="button" class="color-preset-dot" style="background:#0f766e;" data-action="pick-custom-preset" data-val="#0f766e" title="骨科青"></button>
+      <button type="button" class="color-preset-dot" style="background:#0284c7;" data-action="pick-custom-preset" data-val="#0284c7" title="天青蓝"></button>
+      <button type="button" class="color-preset-dot" style="background:#2563eb;" data-action="pick-custom-preset" data-val="#2563eb" title="静脉蓝"></button>
+      <button type="button" class="color-preset-dot" style="background:#4f46e5;" data-action="pick-custom-preset" data-val="#4f46e5" title="靛蓝"></button>
+      <button type="button" class="color-preset-dot" style="background:#7c3aed;" data-action="pick-custom-preset" data-val="#7c3aed" title="神经紫"></button>
+      <button type="button" class="color-preset-dot" style="background:#c026d3;" data-action="pick-custom-preset" data-val="#c026d3" title="洋红"></button>
+      <button type="button" class="color-preset-dot" style="background:#f472b6;" data-action="pick-custom-preset" data-val="#f472b6" title="樱花粉"></button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid var(--border);">
+      <label style="font-size:11.5px;color:var(--text-2);display:flex;align-items:center;gap:8px;">
+        <span style="min-width:30px;">色相</span>
+        <input type="range" id="customHueRange" min="0" max="360" value="174" style="flex:1;accent-color:var(--accent);" />
+      </label>
+      <label style="font-size:11.5px;color:var(--text-2);display:flex;align-items:center;gap:8px;">
+        <span style="min-width:30px;">明暗</span>
+        <input type="range" id="customLightRange" min="16" max="82" value="32" style="flex:1;accent-color:var(--accent);" />
+      </label>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+        <span id="customLiveDot" style="width:24px;height:24px;border-radius:50%;background:#0f766e;border:1px solid var(--border-strong);flex-shrink:0;"></span>
+        <input type="text" id="customHexInput" class="form-input" value="#0f766e" maxlength="7" style="flex:1;padding:4px 8px;font-family:var(--font-mono);font-size:12.5px;" />
+        <button type="button" class="btn-primary" style="padding:5px 12px;font-size:12px;" data-action="close-popovers">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 锚定浮层：排版与显示 (Aa) ==================== -->
+  <div class="popover hidden" id="displayPopover">
+    <div>
+      <div class="popover-section-label">查看与翻页方式</div>
+      <div class="seg-group" id="pageFlowSeg">
+        <button type="button" class="seg-btn active" data-action="set-page-flow" data-val="single">单页（锁死单面）</button>
+        <button type="button" class="seg-btn" data-action="set-page-flow" data-val="seamless">无缝（上下滚动）</button>
+      </div>
+    </div>
+    <div>
+      <div class="popover-section-label">界面配色主题</div>
+      <div class="seg-group" id="themeSeg">
+        <button type="button" class="seg-btn active" data-action="set-theme" data-val="light">日间</button>
+        <button type="button" class="seg-btn" data-action="set-theme" data-val="sepia">羊皮纸</button>
+        <button type="button" class="seg-btn" data-action="set-theme" data-val="dark">夜间</button>
+      </div>
+    </div>
+    <div>
+      <div class="popover-section-label">夜间扫描页护眼滤镜（护 X 线片极性）</div>
+      <div class="seg-group" id="pageFilterSeg">
+        <button type="button" class="seg-btn active" data-action="set-page-filter" data-val="normal">原片</button>
+        <button type="button" class="seg-btn" data-action="set-page-filter" data-val="warm">暖暗护片</button>
+        <button type="button" class="seg-btn" data-action="set-page-filter" data-val="invert">夜间反色</button>
+      </div>
+    </div>
+    <div>
+      <div class="popover-section-label">左右翻页动画效果</div>
+      <div class="seg-group" id="pageAnimSeg">
+        <button type="button" class="seg-btn active" data-action="set-page-anim" data-val="on">丝滑翻页</button>
+        <button type="button" class="seg-btn" data-action="set-page-anim" data-val="off">关闭动画</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 锚定浮层：手写笔按键「按住=橡皮擦，松手=回画笔」设置 ==================== -->
+  <div class="popover hidden" id="pencilSettingsPopover" style="width:336px;">
+    <div style="font-weight:700;font-size:13.5px;color:var(--accent);">手写笔按键「按住=橡皮擦，松手=回画笔」</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+      <input type="checkbox" id="penBtnEraserEnabledChk" checked />
+      <span>启用手写笔侧键 / 按键按住切换（松手恢复原笔）</span>
+    </label>
+    <div class="form-field">
+      <label>按住笔键时临时切换为</label>
+      <select class="form-select" id="penBtnTargetSelect">
+        <option value="eraser">橡皮擦（默认）</option>
+        <option value="hl_text">荧光笔 · 精准框选文字</option>
+        <option value="hl_free">荧光笔 · 随意涂</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label>Apple Pencil 原生笔杆模式（iPad .ipa 客户端专属）</label>
+      <select class="form-select" id="applePencilNativeModeSelect">
+        <option value="auto">智能自适应（Pro按住轻捏=即擦 / 短捏或二代双击=切换）</option>
+        <option value="hold">仅按住轻捏变橡皮擦（松手立即恢复原笔 · Pencil Pro）</option>
+        <option value="toggle">轻捏 / 双击笔杆来回切换（橡皮擦 ↔ 原画笔）</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label>蓝牙笔快捷键 / 键盘按住键（按下即擦、松手回笔）</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge badge-accent" id="penHoldKeyLabel" style="font-family:var(--font-mono);padding:5px 10px;">KeyE (E 键)</span>
+        <button type="button" class="btn-secondary" id="penHoldKeyBindBtn" data-action="record-pen-key" style="font-size:12px;padding:5px 10px;">录制笔键/快捷键</button>
+      </div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
+      <input type="checkbox" id="showThumbEraserChk" />
+      <span>显示屏幕侧边「按住即橡皮」弹簧键（适配 iPad Safari 原装 Pencil）</span>
+    </label>
+    <div class="pen-signal-box" id="penBtnSignalBox">
+      <div style="font-size:11.5px;font-weight:700;color:var(--accent);margin-bottom:3px;">实时笔键信号检测</div>
+      <div id="penBtnSignalText" style="font-size:11.5px;color:var(--text-2);font-family:var(--font-mono);line-height:1.45;">等待检测：请悬停或落笔并按下手写笔上的按键…</div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:5px;line-height:1.45;">支持带物理侧键/尾端橡皮键的手写笔（W3C 侧键与蓝牙笔快捷键）；注：iPad Safari 暂未向网页开放原装 Apple Pencil Pro 捏合/双击信号，可开启上方侧边弹簧键实现同样按住即擦体验。</div>
+    </div>
+  </div>
+
+  <!-- ==================== 锚定浮层：更多 (⋯) ==================== -->
+  <div class="popover hidden" id="morePopover">
+    <button type="button" class="menu-item" data-action="open-library"><span>返回书架 / 书籍分类管理</span><span class="badge badge-accent">书架</span></button>
+    <button type="button" class="menu-item" id="moreIpadConnectItem" data-action="open-ipad-modal"><span>iPad 无线扫码精读</span><span class="badge badge-accent">局域网</span></button>
+    <button type="button" class="menu-item" id="moreExportUsbPacksItem" data-action="pc-export-usb-packs"><span>📦 导出 iPad 离线书库包 (USB快传)</span><span class="badge badge-accent">20本秒导</span></button>
+    <button type="button" class="menu-item hidden" id="morePcSyncItem" data-action="open-pc-sync-modal"><span>📥 从电脑同步已向量化书库 / USB书包</span><span class="badge badge-accent">0重跑OCR</span></button>
+    <button type="button" class="menu-item" id="moreAirdropItem" data-action="open-airdrop-modal"><span>📡 AirDrop 隔空投送互传</span><span class="badge badge-accent">无网直传</span></button>
+    <button type="button" class="menu-item" id="moreOtaUpdateItem" data-action="open-ota-modal"><span>🔄 版本检查与扫码同步更新</span><span class="badge badge-accent" id="moreOtaBadge">热更新</span></button>
+    <button type="button" class="menu-item hidden" id="nativeServerSwitchBtn" data-action="native-switch-server"><span>📱 运行模式：iPad 独立离线（可切远程）</span><span class="badge badge-accent">独立</span></button>
+    <button type="button" class="menu-item" data-action="open-llm-modal"><span>AI 临床助教</span><span class="badge">答疑</span></button>
+    <button type="button" class="menu-item" data-action="open-ai-settings"><span>⚙ AI 模型与 API 详细设置</span><span class="badge badge-accent" id="moreAiProviderBadge">离线</span></button>
+    <button type="button" class="menu-item" data-action="open-import-modal"><span>导入新骨科 PDF 教材</span></button>
+    <div class="menu-sep"></div>
+    <button type="button" class="menu-item" data-action="export-searchable-pdf"><span>导出 PP-OCRv6 可搜索 PDF</span></button>
+    <button type="button" class="menu-item" data-action="export-study-backup"><span>备份手写 / 笔记 / 进度 / 交接记录</span></button>
+    <div class="menu-sep" id="moreShutdownSep"></div>
+    <button type="button" class="menu-item danger" id="moreShutdownItem" data-action="shutdown-server"><span>完全退出后台服务</span></button>
+    <div class="menu-foot" id="versionFoot">骨科智能知识库 v7.0.0 · 原生独立离线 iPad 引擎</div>
+  </div>
+
+  <!-- ==================== 侧边抽屉：目录 / 书签 / 手写页 / 6维速查 / 笔记 ==================== -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop" data-action="close-drawers"></div>
+
+  <aside class="drawer drawer-left hidden" id="tocDrawer">
+    <div class="drawer-head"><h3>教材导航 · 书签 · 手写</h3><button type="button" class="icon-btn" data-action="close-drawers">✕</button></div>
+    <div style="padding:8px 14px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+      <div class="seg-group" id="tocDrawerSeg">
+        <button type="button" class="seg-btn active" data-action="set-toc-drawer-tab" data-val="toc">目录</button>
+        <button type="button" class="seg-btn" data-action="set-toc-drawer-tab" data-val="bookmarks">书签</button>
+        <button type="button" class="seg-btn" data-action="set-toc-drawer-tab" data-val="ink">手写批注</button>
+      </div>
+      <div id="tocFilterWrap"><input type="text" class="form-input" id="tocFilterInput" placeholder="快速过滤章节名称..." /></div>
+    </div>
+    <div class="drawer-body" id="tocListBody"></div>
+  </aside>
+
+  <aside class="drawer drawer-right hidden" id="sectionBriefDrawer">
+    <div class="drawer-head"><h3>本节 6 维术前临床速查</h3><button type="button" class="icon-btn" data-action="close-drawers">✕</button></div>
+    <div class="drawer-body" id="sectionBriefBody">正在聚合本节临床要点...</div>
+  </aside>
+
+  <aside class="drawer drawer-right hidden" id="notesDrawer">
+    <div class="drawer-head"><h3>临床学习笔记</h3><button type="button" class="icon-btn" data-action="close-drawers">✕</button></div>
+    <div class="drawer-body">
+      <div style="background:var(--bg-surface-2);padding:12px;border-radius:var(--radius-md);margin-bottom:14px;">
+        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px;" id="noteFormHeader">新增当前页笔记</div>
+        <div class="form-field" style="margin-bottom:8px;"><input type="text" class="form-input" id="noteTitleInput" placeholder="笔记标题" /></div>
+        <div class="form-field" style="margin-bottom:8px;"><textarea class="form-textarea" id="noteContentInput" placeholder="记录术中要点、个人心得或易错陷阱..."></textarea></div>
+        <div style="display:flex;gap:8px;align-items:center;"><input type="text" class="form-input" id="noteTagsInput" placeholder="标签" style="flex:1;" /><button type="button" class="btn-primary" data-action="save-note">保存</button></div>
+      </div>
+      <div id="notesListContainer"></div>
+    </div>
+  </aside>
+
+  <!-- ==================== 模态窗与灯箱 ==================== -->
+  <div class="modal-backdrop hidden" id="ipadModal" data-modal-backdrop="ipadModal">
+    <div class="modal-card">
+      <div class="modal-head"><h3>iPad 原生应用 (.ipa) 安装与无线连读</h3><button type="button" class="icon-btn" data-action="close-modals">✕</button></div>
+      <div class="modal-body" id="ipadModalBody">正在生成局域网二维码...</div>
+    </div>
+  </div>
+
+  <!-- ==================== 清爽版 AI 临床助教模态窗 ==================== -->
+  <div class="modal-backdrop hidden" id="llmModal" data-modal-backdrop="llmModal">
+    <div class="modal-card ai-modal-card ai-modal-clean handoff-collapsed" id="aiModalCard">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+          <h3 style="margin:0;">AI 临床助教</h3>
+          <span class="badge badge-accent" id="aiCurrentBookBadge">当前教材</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button type="button" class="btn-secondary" id="aiActiveModelPill" data-action="open-ai-settings" style="font-size:12px;padding:4px 10px;border-radius:var(--radius-pill);" title="点击前往 AI 模型与 API 详细设置">⚙ 本机离线</button>
+          <button type="button" class="btn-secondary" id="aiHandoffToggleBtn" data-action="toggle-ai-handoff-pane" style="font-size:12px;padding:4px 10px;border-radius:var(--radius-pill);" title="展开或收起本书已沉淀的临床专题库">📋 专题库 <span id="aiCumulativeBadge">0</span></button>
+          <button type="button" class="icon-btn" data-action="close-modals">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" style="gap:10px;">
+        <div class="ai-workstation-grid" id="aiWorkstationGrid">
+          <div class="ai-ask-pane">
+            <!-- 附带的框选原文 / 连续追问专题 -->
+            <div class="ai-attach-bar hidden" id="aiAttachBar"></div>
+            <!-- 发送前上下文与 Token 预估预览窗 -->
+            <div class="ai-preview-box hidden" id="aiContextPreviewBox"></div>
+
+            <div class="ai-clean-input-row">
+              <input type="text" class="form-input" id="llmQuestionInput" placeholder="输入骨科临床问题（支持页码直跳、原书配图与示意图）..." style="flex:1;" />
+              <button type="button" class="btn-primary" id="askLlmBtn" data-action="ask-llm">提问</button>
+            </div>
+
+            <div class="ai-clean-actions">
+              <button type="button" class="mini-link-btn" data-action="new-ai-thread">＋ 新提问</button>
+              <button type="button" class="mini-link-btn" id="genAiDiagramBtn" data-action="generate-ai-diagram">🎨 生成示意图</button>
+              <button type="button" class="mini-link-btn" id="crossBookAiBtn" data-action="cross-book-ai">🔀 跨书对比</button>
+              <button type="button" class="mini-link-btn" data-action="preview-ai-context">🔍 预览依据</button>
+              <span style="font-size:11.5px;color:var(--text-3);margin-left:auto;">页码与图号均可点击直达</span>
+            </div>
+
+            <div class="ai-answer-scroll">
+              <div id="llmAnswerBox" class="ai-answer-box ai-rich-prose">输入临床问题即可基于当前教材精准作答；回答中的<strong>页码</strong>与<strong>图号</strong>均可点击跳转或放大查看，下方自动匹配原书高清手术插图。</div>
+              <div id="aiAnswerDiagramBox" class="hidden"></div>
+              <div id="aiAnswerFiguresBox" class="hidden"></div>
+            </div>
+            <div id="aiLastUsageBar" style="font-size:11.5px;color:var(--text-3);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+
+          <div class="ai-handoff-pane" id="aiHandoffPane">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:13px;color:var(--accent);">📋 本书临床专题库</strong>
+              <div style="display:flex;gap:4px;">
+                <button type="button" class="mini-link-btn" style="padding:2px 6px;font-size:11.5px;" data-action="create-local-handoff" title="0 Token 将当前页要点存为专题卡">＋ 存本页</button>
+                <button type="button" class="mini-link-btn" style="padding:2px 6px;font-size:11.5px;" data-action="export-book-handoffs" title="导出本书专题讲义">📄 导出</button>
+              </div>
+            </div>
+            <input type="text" class="form-input" id="aiHandoffSearchInput" placeholder="搜索本书专题卡..." style="padding:6px 10px;font-size:12.5px;" />
+            <div class="ai-handoff-list" id="aiHandoffList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 独立模态窗：AI 模型与 API 详细设置（由右上角 ⋯ 菜单进入） ==================== -->
+  <div class="modal-backdrop hidden" id="aiSettingsModal" data-modal-backdrop="aiSettingsModal">
+    <div class="modal-card" style="width:min(640px, 94vw);">
+      <div class="modal-head">
+        <h3>⚙ AI 模型与 API 详细设置</h3>
+        <button type="button" class="icon-btn" data-action="close-modals">✕</button>
+      </div>
+      <div class="modal-body" style="gap:14px;">
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--text-2);margin-bottom:6px;">选择大模型供应商</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;" id="aiProviderTabs">
+            <button type="button" class="chip active" data-action="select-ai-provider" data-val="local">本机离线 (0 Token)</button>
+            <button type="button" class="chip" data-action="select-ai-provider" data-val="deepseek">DeepSeek</button>
+            <button type="button" class="chip" data-action="select-ai-provider" data-val="gemini">Google Gemini</button>
+            <button type="button" class="chip" data-action="select-ai-provider" data-val="chatgpt">ChatGPT</button>
+            <button type="button" class="chip" data-action="select-ai-provider" data-val="custom">自定义云端</button>
+          </div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:6px;" id="aiProviderHint"></div>
+        </div>
+
+        <div class="ai-config-panel" id="aiConfigPanel" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+            <div class="form-field">
+              <label>接口地址 (Base URL)</label>
+              <input type="text" class="form-input" id="llmBaseUrlInput" placeholder="https://api.deepseek.com/v1" />
+            </div>
+            <div class="form-field">
+              <label>模型名称 (Model ID)</label>
+              <input type="text" class="form-input" id="aiModelInput" placeholder="deepseek-chat / gemini-helium / gpt-4o-mini" />
+            </div>
+          </div>
+          <div class="form-field" id="aiApiKeyField">
+            <label style="display:flex;justify-content:space-between;"><span>API Key（仅加密存本机 SQLite）</span><span id="aiKeyMaskBadge" style="color:var(--accent);font-family:var(--font-mono);"></span></label>
+            <input type="password" class="form-input" id="aiApiKeyInput" placeholder="输入新 API Key（留空保持已保存密钥）" autocomplete="off" />
+          </div>
+          <div>
+            <div style="font-size:11.5px;color:var(--text-3);margin-bottom:5px;">快捷推荐模型：</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" id="aiModelChips"></div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--text-2);margin-bottom:6px;">默认检索与 Token 省流深度</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;" id="aiBudgetGroup">
+            <button type="button" class="chip active" data-action="set-ai-budget" data-val="compact" title="本地 BGE 提纯核心要点，节省 ~85%+ Token">⚡ 极简省流</button>
+            <button type="button" class="chip" data-action="set-ai-budget" data-val="standard">📖 标准精讲</button>
+            <button type="button" class="chip" data-action="set-ai-budget" data-val="deep">🔬 深度原文</button>
+          </div>
+        </div>
+
+        <div id="llmStatusBar" style="font-size:12.5px;color:var(--text-2);padding:8px 10px;background:var(--bg-surface-2);border-radius:8px;"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-secondary hidden" id="startLmsBtn" data-action="start-lms" style="font-size:12.5px;">启动本机 LM Studio</button>
+          <div style="display:flex;gap:8px;margin-left:auto;">
+            <button type="button" class="btn-secondary" data-action="test-ai-conn">测试连接</button>
+            <button type="button" class="btn-primary" data-action="save-ai-config">保存配置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== iPad 独立版：从电脑同步已向量化书库 / USB 离线书包挂载 ==================== -->
+  <div class="modal-backdrop hidden" id="pcSyncModal" data-modal-backdrop="pcSyncModal">
+    <div class="modal-card" style="width:min(740px, 95vw);">
+      <div class="modal-head">
+        <h3>📥 导入电脑已向量化书库到 iPad 本机（免重跑 OCR）</h3>
+        <button type="button" class="icon-btn" data-action="close-modals">✕</button>
+      </div>
+      <div class="modal-body" style="gap:14px;">
+        <!-- 方式 A：局域网 Wi-Fi 一键勾选同步 -->
+        <div style="padding:12px 14px;border-radius:12px;background:var(--bg-surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:14px;color:var(--accent);">方式 A：局域网 Wi-Fi 一键同步电脑书库（PDF + OCR + 向量 + 笔迹）</strong>
+            <button type="button" class="btn-secondary" style="font-size:12px;padding:4px 10px;" data-action="native-scan-sync-qr">📷 扫电脑二维码填地址</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" class="form-input" id="pcSyncUrlInput" placeholder="输入电脑局域网地址，例如 192.168.30.10:18766" style="flex:1;min-width:220px;font-family:var(--font-mono);" />
+            <button type="button" class="btn-primary" id="pcSyncProbeBtn" data-action="pc-sync-probe">连接获取书单</button>
+          </div>
+          <div id="pcSyncProbeStatus" style="font-size:12.5px;color:var(--text-2);"></div>
+
+          <div id="pcSyncListWrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="chip" data-action="pc-sync-select-unsynced">全选未同步</button>
+                <button type="button" class="chip" data-action="pc-sync-select-all">全选全部</button>
+                <button type="button" class="chip" data-action="pc-sync-select-none">取消全选</button>
+              </div>
+              <span id="pcSyncSelectionSummary" style="font-size:12px;color:var(--accent);font-weight:700;"></span>
+            </div>
+            <div id="pcSyncBooksList" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
+              <input type="checkbox" id="pcSyncIncludeStudyChk" checked />
+              <span>同时同步电脑上的手写批注、书签、笔记、阅读进度与 AI 专题卡</span>
+            </label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button type="button" class="btn-primary" id="pcSyncStartBtn" data-action="pc-sync-start" style="flex:1;">🚀 开始同步所选书籍到 iPad 本机</button>
+              <button type="button" class="btn-danger hidden" id="pcSyncCancelBtn" data-action="pc-sync-cancel">停止</button>
+            </div>
+          </div>
+
+          <div id="pcSyncProgressBox" class="hidden" style="padding:10px 12px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--accent);">
+              <span id="pcSyncProgressTitle">准备同步...</span>
+              <span id="pcSyncProgressPct" style="font-family:var(--font-mono);">0%</span>
+            </div>
+            <div style="height:8px;border-radius:99px;background:var(--bg-surface-2);overflow:hidden;">
+              <div id="pcSyncProgressBar" style="height:100%;width:0%;background:var(--accent);transition:width 0.25s;"></div>
+            </div>
+            <div id="pcSyncProgressDetail" style="font-size:11.5px;color:var(--text-3);font-family:var(--font-mono);"></div>
+          </div>
+        </div>
+
+        <!-- 方式 B：USB 数据线文件共享 / U 盘 .aopack 满速直传 -->
+        <div style="padding:12px 14px;border-radius:12px;background:var(--accent-soft);border:1px solid rgba(15,118,110,0.28);display:flex;flex-direction:column;gap:8px;">
+          <strong style="font-size:14px;color:var(--accent);">方式 B：USB 数据线 / 外接 U 盘「.aopack 离线书包」满速直传（20 本约 1–2 分钟）</strong>
+          <div style="font-size:12px;color:var(--text-2);line-height:1.6;">
+            1. 在电脑端双击 <code>一键导出iPad离线书库包_USB快传.bat</code>（或电脑网页右上角 <code>⋯ → 导出 iPad 离线书库包</code>）；<br/>
+            2. 用数据线连电脑，打开 <strong>Apple 设备 / iTunes / 爱思助手 → 文件共享 → AO骨科精读</strong>，把 <code>iPad离线书库包</code> 里的文件全选拖入（或拷贝到 U 盘直插 iPad）；<br/>
+            3. 点击下方按钮，iPad 自动流式解包挂载并清理临时包（不占双倍空间，0 秒重新 OCR）：
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary" data-action="usb-scan-packs" style="flex:1;">🔄 扫描并挂载 USB 拖入的离线书包</button>
+            <button type="button" class="btn-secondary" data-action="native-pick-pdfs">📂 从「文件 / U 盘」多选 .aopack / PDF</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="importModal" data-modal-backdrop="importModal">
+    <div class="modal-card" style="width:min(720px, 95vw);">
+      <div class="modal-head"><h3>批量导入骨科 PDF 教材（离线 OCR + 向量化队列）</h3><button type="button" class="icon-btn" data-action="close-modals">✕</button></div>
+      <div class="modal-body">
+        <div style="font-size:13px;color:var(--text-2);">支持一次选择或拖入<strong>多本 PDF</strong>（如多卷本教材），系统将在后台按队列顺序依次离线识别与向量化，每完成一本即刻自动上架书架。</div>
+
+        <!-- 独立 iPad 原生直导与微信 / WPS 分享引导区 -->
+        <div class="hidden" id="standaloneIpadImportBox" style="padding:12px 14px;border-radius:12px;background:var(--accent-soft);border:1px solid rgba(15,118,110,0.28);display:flex;flex-direction:column;gap:8px;">
+          <button type="button" class="btn-primary" style="width:100%;padding:10px 14px;font-size:14px;" data-action="native-pick-pdfs">📂 从 iPad「文件 / WPS / iCloud」多选导入 PDF（秒开即读）</button>
+          <div style="font-size:12px;color:var(--text-2);line-height:1.55;">
+            <strong>💡 微信 / WPS 直接分享导入：</strong>在<strong>微信</strong>或<strong>WPS</strong>打开任意 PDF → 点右上角 <code>···</code> 或「分享 / 用其他应用打开」→ 选择 <strong>「AO骨科精读」</strong> 即可直接导入本机，0 秒等待立即阅读批注，iPad 端侧自动完成中英文 OCR 与临床百科索引！
+          </div>
+        </div>
+
+        <div class="import-dropzone" id="importDropZone">
+          <input type="file" id="importPdfFile" accept=".pdf" multiple class="hidden" />
+          <div style="font-size:14px;font-weight:700;color:var(--accent);">点击选择一本或多本 PDF，或直接将文件拖拽到此处</div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:4px;">支持按住 Ctrl / Shift 多选，也可分多次追加文件到下方待导清单</div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label style="font-size:12.5px;font-weight:600;color:var(--text-2);white-space:nowrap;">批量默认分类：</label>
+          <select class="form-select" id="importCategorySelect" style="width:170px;"></select>
+          <button type="button" class="btn-secondary" style="font-size:12.5px;" data-action="apply-batch-category">套用到下方全部</button>
+        </div>
+
+        <div id="importStagingBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong id="importStagingTitle" style="font-size:13px;color:var(--accent);">待导入教材清单 (0 本)</strong>
+            <button type="button" class="mini-link-btn" style="color:var(--danger);" data-action="clear-import-staging">清空待导列表</button>
+          </div>
+          <div id="importStagingList" style="display:flex;flex-direction:column;gap:7px;max-height:240px;overflow-y:auto;"></div>
+          <button type="button" class="btn-primary" id="submitBatchImportBtn" data-action="submit-import">🚀 开始批量离线 OCR 与向量化入库</button>
+        </div>
+
+        <div id="importProgressBox" class="hidden" style="padding:12px;border-radius:10px;background:var(--bg-surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="importQueueSummary" style="font-size:13px;color:var(--accent);">批量队列进度</strong>
+            <button type="button" class="mini-link-btn" data-action="clear-finished-imports">清理已完成记录</button>
+          </div>
+          <div id="importQueueRows" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pressure-switch-indicator hidden" id="penSwitchIndicator">按住笔键 → 橡皮擦</div>
+
+  <div class="modal-backdrop hidden" id="editModal" data-modal-backdrop="editModal">
+    <div class="modal-card">
+      <div class="modal-head"><h3 id="editModalTitle">编辑</h3><button type="button" class="icon-btn" data-action="close-modals">✕</button></div>
+      <div class="modal-body" id="editModalBody"></div>
+    </div>
+  </div>
+
+  <div class="lightbox-backdrop hidden" id="figLightbox" data-modal-backdrop="figLightbox">
+    <img id="lightboxImg" alt="图谱预览" />
+    <div class="lightbox-cap" id="lightboxCap"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+      <button type="button" class="btn-primary" id="lightboxJumpBtn">跳转到原书此页</button>
+      <button type="button" class="btn-secondary" id="lightboxPinBtn">钉住此页对照</button>
+      <button type="button" class="btn-secondary hidden" id="lightboxDownloadBtn">下载高清 PNG</button>
+      <button type="button" class="btn-secondary" id="lightboxToCardBtn">存为读片抽认卡</button>
+      <button type="button" class="btn-secondary" data-action="close-lightbox">关闭 (Esc)</button>
+    </div>
+  </div>
+
+  <!-- ==================== AirDrop 隔空投送互传面板（支持多本批量传阅） ==================== -->
+  <div class="modal-backdrop hidden" id="airdropModal" data-modal-backdrop="airdropModal">
+    <div class="modal-card" style="width:min(660px, 95vw);">
+      <div class="modal-head"><h3>📡 AirDrop 隔空投送批量传阅（iPad / iPhone / Mac 无网高速直传）</h3><button type="button" class="icon-btn" data-action="close-modals">✕</button></div>
+      <div class="modal-body" style="gap:11px;">
+        <div class="form-field" style="margin:0;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <label style="font-weight:700;margin:0;">勾选要传阅的教材（支持单本或多本批量）</label>
+            <span id="airdropSelectionSummary" class="badge badge-accent">已选 1 本</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="chip" data-action="airdrop-select-all">全选书架</button>
+            <button type="button" class="chip" data-action="airdrop-select-current">仅当前书</button>
+            <select class="compact-select" id="airdropCatSelect" title="按分类一键勾选" style="max-width:160px;">
+              <option value="">按分类快选…</option>
+            </select>
+            <button type="button" class="chip" data-action="airdrop-select-none">清空</button>
+          </div>
+          <div class="airdrop-book-list" id="airdropBooksList"></div>
+        </div>
+
+        <div style="padding:12px 14px;border-radius:12px;background:var(--accent-soft);border:1px solid rgba(15,118,110,0.28);display:flex;flex-direction:column;gap:8px;">
+          <strong style="font-size:14px;color:var(--accent);">📦 方式 1：批量整书 + 向量库隔空投送（.aopack · 对方点 1 次「接受」自动批量免 OCR 挂载）</strong>
+          <div style="font-size:12px;color:var(--text-2);line-height:1.55;">多选教材将自动合并为单个流式合集包，同事 iPad 点一次「接受」即可自动唤起《AO骨科精读》一次性挂载全部所选教材与向量索引，发完自动清理临时缓存不占空间。</div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
+            <input type="checkbox" id="airdropIncludeStudyChk" />
+            <span>连同所选教材的手写批注、书签与学习笔记一起传阅（给同事传纯净新书请勿勾选）</span>
+          </label>
+          <button type="button" class="btn-primary" id="airdropSendPackBtn" data-action="airdrop-send" data-mode="aopack">📡 AirDrop 投送整书向量包 (.aopack)</button>
+        </div>
+
+        <div style="padding:12px 14px;border-radius:12px;background:var(--bg-surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <strong style="font-size:14px;color:var(--text-1);">✍️ 方式 2：仅批量投送手写批注与书签（.aostudy · 1 秒秒传合并）</strong>
+          <div style="font-size:12px;color:var(--text-2);line-height:1.55;">双方设备已有相同教材时，仅将上方勾选教材的 Apple Pencil 笔迹、书签与笔记合并为一个轻量包（几百 KB）秒速传阅。</div>
+          <button type="button" class="btn-secondary" id="airdropSendStudyBtn" data-action="airdrop-send" data-mode="aostudy">📡 AirDrop 投送学习批注包 (.aostudy)</button>
+        </div>
+
+        <div style="padding:12px 14px;border-radius:12px;background:var(--bg-surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <strong style="font-size:14px;color:var(--text-1);">📄 方式 3：批量对外分享原版 PDF（直发任意 iPad / Mac / GoodNotes）或当前页批注图</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-secondary" id="airdropSendPdfBtn" data-action="airdrop-send" data-mode="pdf" style="flex:1;">📡 AirDrop 批量投送原版 PDF</button>
+            <button type="button" class="btn-secondary" data-action="ink-export-png" style="flex:1;">🖼 投送当前页带批注高清图</button>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid var(--border);">
+          <span style="font-size:12px;color:var(--text-3);">若别人投送的文件存到了「文件 App」，支持多选批量导入：</span>
+          <button type="button" class="mini-link-btn" data-action="native-pick-pdfs">📂 从「文件」批量导入 .aopack / .aostudy / PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 内置版本更新模块（电脑扫码 -> iPad 1 秒无线热更新） ==================== -->
+  <div class="modal-backdrop hidden" id="otaUpdateModal" data-modal-backdrop="otaUpdateModal">
+    <div class="modal-card" style="width:min(640px, 95vw);">
+      <div class="modal-head"><h3>🔄 内置版本同步更新（电脑扫码 · iPad 1 秒无线热更新）</h3><button type="button" class="icon-btn" data-action="close-modals">✕</button></div>
+      <div class="modal-body" style="gap:12px;">
+        <!-- 电脑端展示区：供 iPad 扫码同步更新 -->
+        <div id="otaPcPanel" class="hidden" style="display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;">
+          <div style="font-size:13px;color:var(--text-2);line-height:1.6;">
+            当前电脑端版本：<strong id="otaPcVersionLabel" style="color:var(--accent);">v7.2.0</strong>
+            <span id="otaPcBuildLabel" style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);margin-left:6px;"></span>
+          </div>
+          <div id="otaPcQrBox" class="qr-box" style="padding:12px;background:#fff;border-radius:14px;border:1px solid var(--border);">正在生成扫码更新二维码...</div>
+          <div id="otaPcUrlLabel" style="font-family:var(--font-mono);font-size:12.5px;font-weight:700;color:var(--accent);word-break:break-all;"></div>
+          <div style="font-size:12px;color:var(--text-2);line-height:1.6;text-align:left;background:var(--bg-surface-2);padding:10px 12px;border-radius:10px;width:100%;">
+            <strong>操作方法：</strong><br/>
+            1. 确保电脑与 iPad 连接在同一 Wi-Fi 下；<br/>
+            2. 在 iPad 版《AO骨科精读》点 <strong>「🔄 版本同步更新」→「📷 扫码同步电脑最新版本」</strong> 扫上方二维码；<br/>
+            3. iPad 将自动通过 SHA-256 校验拉取最新界面、阅读手势、Apple Pencil 工具与医学词库（免连接数据线、免重装 IPA，断网永久生效）。
+          </div>
+        </div>
+
+        <!-- iPad 端操作区：扫码或一键从电脑热更新 -->
+        <div id="otaIpadPanel" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-surface-2);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:12.5px;line-height:1.55;">
+              <div>当前 iPad 界面版本：<strong id="otaIpadCurVer" style="color:var(--accent);">v7.2.0</strong> <span id="otaIpadHotBadge" class="badge">出厂内置</span></div>
+              <div style="font-size:11.5px;color:var(--text-3);font-family:var(--font-mono);" id="otaIpadCurBuild">原生内核 v7.2.0</div>
+            </div>
+            <button type="button" class="mini-link-btn hidden" id="otaResetBtn" data-action="ota-reset" style="color:var(--danger);">恢复出厂版本</button>
+          </div>
+
+          <button type="button" class="btn-primary" data-action="ota-scan-qr" style="padding:10px 14px;font-size:14px;">📷 扫码连接电脑并同步最新版本</button>
+
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="text" class="form-input" id="otaPcUrlInput" placeholder="或输入电脑局域网地址，如 http://192.168.30.10:18766" style="flex:1;font-family:var(--font-mono);font-size:12.5px;" />
+            <button type="button" class="btn-secondary" id="otaCheckBtn" data-action="ota-check">检查更新</button>
+          </div>
+
+          <div id="otaCheckResultBox" class="hidden" style="padding:12px 14px;border-radius:12px;background:var(--accent-soft);border:1px solid rgba(15,118,110,0.28);display:flex;flex-direction:column;gap:8px;">
+            <div id="otaCheckResultText" style="font-size:13px;line-height:1.6;"></div>
+            <button type="button" class="btn-primary hidden" id="otaApplyBtn" data-action="ota-apply">⚡ 立即无线热更新到 iPad（1 秒生效）</button>
+          </div>
+
+          <div style="font-size:11.5px;color:var(--text-3);line-height:1.55;">
+            说明：界面布局、手势翻页、Apple Pencil 笔刷、防误触、临床百科与英汉词库均支持<strong>免重装 IPA 直接无线热更新</strong>；仅当底层 iOS Swift 原生能力大升级时，系统会自动提示用 Sideloadly 覆盖安装新版 IPA。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-box hidden" id="toastBox"></div>
+  <script src="/static/app.js?v=7.3.3"></script>
+</body>
+</html>
